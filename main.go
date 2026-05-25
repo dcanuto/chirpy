@@ -12,9 +12,9 @@ func main() {
 	serveMux := http.NewServeMux()
 	fsHandler := http.StripPrefix("/app", http.FileServer(http.Dir(".")))
 	serveMux.Handle("/app/", apiCfg.middlewareMetricsInc(fsHandler))
-	serveMux.HandleFunc("GET /healthz", readinessHandler)
-	serveMux.HandleFunc("GET /metrics", apiCfg.displayHits)
-	serveMux.HandleFunc("POST /reset", apiCfg.resetHits)
+	serveMux.HandleFunc("GET /api/healthz", readinessHandler)
+	serveMux.HandleFunc("GET /api/metrics", apiCfg.displayHits)
+	serveMux.HandleFunc("POST /api/reset", apiCfg.resetHits)
 
 	server := http.Server{
 		Addr:    ":8080",
