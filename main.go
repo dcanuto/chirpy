@@ -13,8 +13,8 @@ func main() {
 	fsHandler := http.StripPrefix("/app", http.FileServer(http.Dir(".")))
 	serveMux.Handle("/app/", apiCfg.middlewareMetricsInc(fsHandler))
 	serveMux.HandleFunc("GET /api/healthz", readinessHandler)
-	serveMux.HandleFunc("GET /api/metrics", apiCfg.displayHits)
-	serveMux.HandleFunc("POST /api/reset", apiCfg.resetHits)
+	serveMux.HandleFunc("GET /admin/metrics", apiCfg.displayHits)
+	serveMux.HandleFunc("POST /admin/reset", apiCfg.resetHits)
 
 	server := http.Server{
 		Addr:    ":8080",
@@ -41,9 +41,9 @@ func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
 }
 
 func (cfg *apiConfig) displayHits(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	fmt.Fprintf(w, "Hits: %d", cfg.fileserverHits.Load())
+	fmt.Fprintf(w, "<html> <body> <h1>Welcome, Chirpy Admin</h1> <p>Chirpy has been visited %d times!</p> </body> </html>", cfg.fileserverHits.Load())
 }
 
 func (cfg *apiConfig) resetHits(w http.ResponseWriter, r *http.Request) {
