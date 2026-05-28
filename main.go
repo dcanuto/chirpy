@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"unicode/utf8"
 )
@@ -52,9 +53,18 @@ func validateChirpHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	words := strings.Split(decoded.Body, " ")
+	for idx, word := range words {
+		for _, badWord := range []string{"kerfuffle", "sharbert", "fornax"} {
+			if strings.ToLower(word) == badWord {
+				words[idx] = "****"
+			}
+		}
+	}
+
 	resp := struct {
-		IsValid bool `json:"valid"`
-	}{IsValid: true}
+		CleanedBody string `json:"cleaned_body"`
+	}{CleanedBody: strings.Join(words, " ")}
 	respondWithJSON(w, 200, resp)
 }
 
