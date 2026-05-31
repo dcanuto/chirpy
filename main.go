@@ -34,6 +34,7 @@ func main() {
 	serveMux.Handle("/app/", apiCfg.middlewareMetricsInc(fsHandler))
 	serveMux.HandleFunc("GET /api/healthz", readinessHandler)
 	serveMux.HandleFunc("POST /api/validate_chirp", validateChirpHandler)
+	serveMux.HandleFunc("POST /api/users", apiCfg.createUser)
 	serveMux.HandleFunc("GET /admin/metrics", apiCfg.displayHits)
 	serveMux.HandleFunc("POST /admin/reset", apiCfg.resetHits)
 

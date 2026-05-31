@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 )
 
@@ -16,6 +17,11 @@ func (cfg *apiConfig) resetHits(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		w.Write([]byte("Can only reset on \"dev\" platform."))
 		return
+	}
+	err := cfg.databaseQueries.ResetUsers(r.Context())
+	if err != nil {
+		log.Printf("Error resetting database: %s", err)
+		respondWithError(w, 500, err.Error())
 	}
 	cfg.fileserverHits.Store(0)
 	w.WriteHeader(http.StatusOK)
