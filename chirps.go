@@ -1,0 +1,78 @@
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"github.com/dcanuto/chirpy/internal/database"
+)
+
+func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request) {
+	type params struct {
+		Body   string `json:"body"`
+		UserId string `json:"user_id"`
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	decoded := params{}
+	err := decoder.Decode(&decoded)
+	if err != nil {
+		log.Printf("Error decoding request: %s", err)
+		w.WriteHeader(500)
+		return
+	}
+
+	userId, err := uuid.Parse(decoded.UserId)
+	if err != nil {
+		log.Printf("Error parsing user ID: %s", err)
+		respondWithError(w, 400, "Invalid user ID")
+		return
+	}
+
+	if utf8.RuneCountInString(decoded.Body) > 140 {
+		respondWithError(w, 400, "Chirp is too long")
+		return
+	}
+
+	words := strings.Split(decoded.Body, " ")
+	for idx, word := range words {
+		for _, badWord := range []string{"kerfuffle", "sharbert", "fornax"} {
+			if strings.ToLower(word) == badWord {
+				words[idx] = "****"
+			}
+		}
+	}
+
+	cleanedBody := strings.Join(words, " ")
+
+	dbChirp, err := cfg.databaseQueries.CreateChirp(
+		r.Context(), database.CreateChirpParams{Body: cleanedBody, UserID: userId},
+	)
+	if err != nil {
+		respondWithError(w, 500, "Error creating chirp")
+		return
+	}
+
+	chirp := Chirp{
+		ID:        dbChirp.ID,
+		CreatedAt: dbChirp.CreatedAt,
+		UpdatedAt: dbChirp.UpdatedAt,
+		Body:      dbChirp.Body,
+		UserID:    dbChirp.UserID,
+	}
+	respondWithJSON(w, 201, chirp)
+}
+
+type Chirp struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Body      string    `json:"body"`
+	UserID    uuid.UUID `json:"user_id"`
+}
