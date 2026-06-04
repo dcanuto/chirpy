@@ -6,12 +6,15 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/dcanuto/chirpy/internal/auth"
+	"github.com/dcanuto/chirpy/internal/database"
 	"github.com/google/uuid"
 )
 
 func (cfg *apiConfig) createUser(w http.ResponseWriter, r *http.Request) {
 	type params struct {
-		Email string `json:"email"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -20,12 +23,26 @@ func (cfg *apiConfig) createUser(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("Error decoding request: %s", err)
 		respondWithError(w, 500, err.Error())
+		return
 	}
 
-	dbUser, err := cfg.databaseQueries.CreateUser(r.Context(), decoded.Email)
+	hashedPassword, err := auth.HashPassword(decoded.Password)
+	if err != nil {
+		log.Printf("Error hashing password: %s", err)
+		respondWithError(w, 500, err.Error())
+		return
+	}
+
+	dbUser, err := cfg.databaseQueries.CreateUser(
+		r.Context(),
+		database.CreateUserParams{
+			Email: decoded.Email, HashedPassword: hashedPassword,
+		},
+	)
 	if err != nil {
 		log.Printf("Error creating user: %s", err)
 		respondWithError(w, 500, err.Error())
+		return
 	}
 
 	user := User{
@@ -35,6 +52,47 @@ func (cfg *apiConfig) createUser(w http.ResponseWriter, r *http.Request) {
 		Email:     dbUser.Email,
 	}
 	respondWithJSON(w, 201, user)
+}
+
+func (cfg *apiConfig) userLogin(w http.ResponseWriter, r *http.Request) {
+	type params struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	decoded := params{}
+	err := decoder.Decode(&decoded)
+	if err != nil {
+		log.Printf("Error decoding request: %s", err)
+		respondWithError(w, 500, err.Error())
+		return
+	}
+
+	dbUser, err := cfg.databaseQueries.GetUserByEmail(
+		r.Context(),
+		decoded.Email,
+	)
+	if err != nil {
+		log.Printf("Error getting user by email: %s", err)
+		respondWithError(w, 401, "Incorrect email or password")
+		return
+	}
+
+	passwordMatch, err := auth.CheckPasswordHash(decoded.Password, dbUser.HashedPassword)
+	if passwordMatch != true || err != nil {
+		log.Printf("Error checking password: %s", err)
+		respondWithError(w, 401, "Incorrect email or password")
+		return
+	}
+
+	user := User{
+		ID:        dbUser.ID,
+		CreatedAt: dbUser.CreatedAt,
+		UpdatedAt: dbUser.UpdatedAt,
+		Email:     dbUser.Email,
+	}
+	respondWithJSON(w, 200, user)
 }
 
 type User struct {

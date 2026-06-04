@@ -22,6 +22,7 @@ func (cfg *apiConfig) resetHits(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("Error resetting database: %s", err)
 		respondWithError(w, 500, err.Error())
+		return
 	}
 	cfg.fileserverHits.Store(0)
 	w.WriteHeader(http.StatusOK)
