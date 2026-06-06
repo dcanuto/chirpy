@@ -24,9 +24,11 @@ func main() {
 	}
 	dbQueries := database.New(db)
 	platform := os.Getenv("PLATFORM")
+	jwtSecret := os.Getenv("JWT_SECRET")
 	apiCfg := apiConfig{
 		databaseQueries: dbQueries,
 		platform:        platform,
+		jwtSecret:       jwtSecret,
 	}
 
 	serveMux := http.NewServeMux()
@@ -52,6 +54,7 @@ type apiConfig struct {
 	fileserverHits  atomic.Int32
 	databaseQueries *database.Queries
 	platform        string
+	jwtSecret       string
 }
 
 func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {

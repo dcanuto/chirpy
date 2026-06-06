@@ -10,28 +10,32 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/dcanuto/chirpy/internal/auth"
 	"github.com/dcanuto/chirpy/internal/database"
 )
 
 func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request) {
 	type params struct {
-		Body   string `json:"body"`
-		UserId string `json:"user_id"`
+		Body string `json:"body"`
+	}
+
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "Could not retrieve bearer token from header")
+		return
+	}
+
+	userId, err := auth.ValidateJWT(token, cfg.jwtSecret)
+	if err != nil {
+		respondWithError(w, 401, "Invalid token")
 	}
 
 	decoder := json.NewDecoder(r.Body)
 	decoded := params{}
-	err := decoder.Decode(&decoded)
+	err = decoder.Decode(&decoded)
 	if err != nil {
 		log.Printf("Error decoding request: %s", err)
 		w.WriteHeader(500)
-		return
-	}
-
-	userId, err := uuid.Parse(decoded.UserId)
-	if err != nil {
-		log.Printf("Error parsing user ID: %s", err)
-		respondWithError(w, 400, "Invalid user ID")
 		return
 	}
 
