@@ -40,6 +40,8 @@ func main() {
 	serveMux.HandleFunc("GET /api/chirps/{id}", apiCfg.getChirpHandler)
 	serveMux.HandleFunc("POST /api/users", apiCfg.createUser)
 	serveMux.HandleFunc("POST /api/login", apiCfg.userLogin)
+	serveMux.HandleFunc("POST /api/refresh", apiCfg.refreshAccessToken)
+	serveMux.HandleFunc("POST /api/revoke", apiCfg.revokeRefreshToken)
 	serveMux.HandleFunc("GET /admin/metrics", apiCfg.displayHits)
 	serveMux.HandleFunc("POST /admin/reset", apiCfg.resetHits)
 

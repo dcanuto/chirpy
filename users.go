@@ -11,6 +11,15 @@ import (
 	"github.com/google/uuid"
 )
 
+type User struct {
+	ID           uuid.UUID `json:"id"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	Email        string    `json:"email"`
+	Token        string    `json:"token,omitempty"`
+	RefreshToken string    `json:"refresh_token,omitempty"`
+}
+
 func (cfg *apiConfig) createUser(w http.ResponseWriter, r *http.Request) {
 	type params struct {
 		Email    string `json:"email"`
@@ -56,9 +65,8 @@ func (cfg *apiConfig) createUser(w http.ResponseWriter, r *http.Request) {
 
 func (cfg *apiConfig) userLogin(w http.ResponseWriter, r *http.Request) {
 	type params struct {
-		Email            string `json:"email"`
-		Password         string `json:"password"`
-		ExpiresInSeconds int    `json:"expires_in_seconds,omitempty"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -68,9 +76,6 @@ func (cfg *apiConfig) userLogin(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Error decoding request: %s", err)
 		respondWithError(w, 500, err.Error())
 		return
-	}
-	if decoded.ExpiresInSeconds == 0 || decoded.ExpiresInSeconds > 3600 {
-		decoded.ExpiresInSeconds = 3600
 	}
 
 	dbUser, err := cfg.databaseQueries.GetUserByEmail(
@@ -90,26 +95,80 @@ func (cfg *apiConfig) userLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := auth.MakeJWT(dbUser.ID, cfg.jwtSecret, time.Duration(decoded.ExpiresInSeconds*int(time.Second)))
+	accessToken, err := auth.MakeJWT(dbUser.ID, cfg.jwtSecret)
 	if err != nil {
 		respondWithError(w, 500, "Error creating token")
 		return
 	}
 
+	refreshToken := auth.MakeRefreshToken()
+	_, err = cfg.databaseQueries.CreateRefreshToken(
+		r.Context(),
+		database.CreateRefreshTokenParams{
+			Token:  refreshToken,
+			UserID: dbUser.ID,
+		},
+	)
+	if err != nil {
+		respondWithError(w, 500, "Error creating refresh token")
+		return
+	}
+
 	user := User{
-		ID:        dbUser.ID,
-		CreatedAt: dbUser.CreatedAt,
-		UpdatedAt: dbUser.UpdatedAt,
-		Email:     dbUser.Email,
-		Token:     token,
+		ID:           dbUser.ID,
+		CreatedAt:    dbUser.CreatedAt,
+		UpdatedAt:    dbUser.UpdatedAt,
+		Email:        dbUser.Email,
+		Token:        accessToken,
+		RefreshToken: refreshToken,
 	}
 	respondWithJSON(w, 200, user)
 }
 
-type User struct {
-	ID        uuid.UUID `json:"id"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Email     string    `json:"email"`
-	Token     string    `json:"token"`
+func (cfg *apiConfig) refreshAccessToken(w http.ResponseWriter, r *http.Request) {
+	refreshToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "Could not retrieve bearer token from header")
+		return
+	}
+
+	result, err := cfg.databaseQueries.GetUserFromRefreshToken(r.Context(), refreshToken)
+	if err != nil {
+		respondWithError(w, 401, "Unable to fetch refresh token")
+	}
+
+	expired := result.ExpiresAt.Before(time.Now())
+	revoked := result.RevokedAt.Valid
+	if expired || revoked {
+		respondWithError(w, 401, "Invalid refresh token, please login again")
+	}
+
+	accessToken, err := auth.MakeJWT(result.UserID, cfg.jwtSecret)
+	if err != nil {
+		respondWithError(w, 500, "Error creating token")
+		return
+	}
+
+	response := struct {
+		Token string `json:"token"`
+	}{
+		Token: accessToken,
+	}
+	respondWithJSON(w, 200, response)
+}
+
+func (cfg *apiConfig) revokeRefreshToken(w http.ResponseWriter, r *http.Request) {
+	refreshToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "Could not retrieve bearer token from header")
+		return
+	}
+
+	err = cfg.databaseQueries.RevokeRefreshToken(r.Context(), refreshToken)
+	if err != nil {
+		respondWithError(w, 500, "Could not revoke refresh token")
+		return
+	}
+
+	w.WriteHeader(204)
 }
