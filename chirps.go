@@ -28,6 +28,7 @@ func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request)
 	userId, err := auth.ValidateJWT(token, cfg.jwtSecret)
 	if err != nil {
 		respondWithError(w, 401, "Invalid token")
+		return
 	}
 
 	decoder := json.NewDecoder(r.Body)

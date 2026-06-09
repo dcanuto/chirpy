@@ -42,6 +42,7 @@ func main() {
 	serveMux.HandleFunc("POST /api/login", apiCfg.userLogin)
 	serveMux.HandleFunc("POST /api/refresh", apiCfg.refreshAccessToken)
 	serveMux.HandleFunc("POST /api/revoke", apiCfg.revokeRefreshToken)
+	serveMux.HandleFunc("PUT /api/users", apiCfg.updateUser)
 	serveMux.HandleFunc("GET /admin/metrics", apiCfg.displayHits)
 	serveMux.HandleFunc("POST /admin/reset", apiCfg.resetHits)
 

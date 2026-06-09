@@ -125,6 +125,62 @@ func (cfg *apiConfig) userLogin(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, 200, user)
 }
 
+func (cfg *apiConfig) updateUser(w http.ResponseWriter, r *http.Request) {
+	type params struct {
+		Password string `json:"password"`
+		Email    string `json:"email"`
+	}
+
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "Could not retrieve bearer token from header")
+		return
+	}
+
+	userId, err := auth.ValidateJWT(token, cfg.jwtSecret)
+	if err != nil {
+		respondWithError(w, 401, "Invalid token")
+		return
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	decoded := params{}
+	err = decoder.Decode(&decoded)
+	if err != nil {
+		log.Printf("Error decoding request: %s", err)
+		w.WriteHeader(500)
+		return
+	}
+
+	hashedPassword, err := auth.HashPassword(decoded.Password)
+	if err != nil {
+		log.Printf("Error hashing password: %s", err)
+		respondWithError(w, 500, err.Error())
+		return
+	}
+
+	updatedDbUser, err := cfg.databaseQueries.UpdateUser(
+		r.Context(),
+		database.UpdateUserParams{
+			ID:             userId,
+			Email:          decoded.Email,
+			HashedPassword: hashedPassword,
+		},
+	)
+	if err != nil {
+		respondWithError(w, 500, err.Error())
+		return
+	}
+
+	user := User{
+		ID:        updatedDbUser.ID,
+		CreatedAt: updatedDbUser.CreatedAt,
+		UpdatedAt: updatedDbUser.UpdatedAt,
+		Email:     updatedDbUser.Email,
+	}
+	respondWithJSON(w, 200, user)
+}
+
 func (cfg *apiConfig) refreshAccessToken(w http.ResponseWriter, r *http.Request) {
 	refreshToken, err := auth.GetBearerToken(r.Header)
 	if err != nil {
