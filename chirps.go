@@ -14,6 +14,14 @@ import (
 	"github.com/dcanuto/chirpy/internal/database"
 )
 
+type Chirp struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Body      string    `json:"body"`
+	UserID    uuid.UUID `json:"user_id"`
+}
+
 func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request) {
 	type params struct {
 		Body string `json:"body"`
@@ -118,10 +126,38 @@ func (cfg *apiConfig) getChirpHandler(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, 200, chirp)
 }
 
-type Chirp struct {
-	ID        uuid.UUID `json:"id"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Body      string    `json:"body"`
-	UserID    uuid.UUID `json:"user_id"`
+func (cfg *apiConfig) deleteChirpHandler(w http.ResponseWriter, r *http.Request) {
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "Could not retrieve bearer token from header")
+		return
+	}
+
+	userID, err := auth.ValidateJWT(token, cfg.jwtSecret)
+	if err != nil {
+		respondWithError(w, 403, "Invalid token")
+		return
+	}
+
+	chirpId, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		log.Printf("Error parsing chirp ID: %s", err)
+		respondWithError(w, 400, "Unable to parse chirp ID")
+		return
+	}
+
+	dbChirp, err := cfg.databaseQueries.GetChirp(r.Context(), chirpId)
+
+	if dbChirp.UserID != userID {
+		respondWithError(w, 403, "User ID does not match chirp author")
+		return
+	}
+
+	err = cfg.databaseQueries.DeleteChirp(r.Context(), chirpId)
+	if err != nil {
+		respondWithError(w, 404, "Chirp not found")
+		return
+	}
+
+	w.WriteHeader(204)
 }

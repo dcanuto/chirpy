@@ -38,6 +38,7 @@ func main() {
 	serveMux.HandleFunc("POST /api/chirps", apiCfg.createChirpHandler)
 	serveMux.HandleFunc("GET /api/chirps", apiCfg.getChirpsHandler)
 	serveMux.HandleFunc("GET /api/chirps/{id}", apiCfg.getChirpHandler)
+	serveMux.HandleFunc("DELETE /api/chirps/{id}", apiCfg.deleteChirpHandler)
 	serveMux.HandleFunc("POST /api/users", apiCfg.createUser)
 	serveMux.HandleFunc("POST /api/login", apiCfg.userLogin)
 	serveMux.HandleFunc("POST /api/refresh", apiCfg.refreshAccessToken)
