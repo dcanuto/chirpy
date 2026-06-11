@@ -39,13 +39,14 @@ func main() {
 	serveMux.HandleFunc("GET /api/chirps", apiCfg.getChirpsHandler)
 	serveMux.HandleFunc("GET /api/chirps/{id}", apiCfg.getChirpHandler)
 	serveMux.HandleFunc("DELETE /api/chirps/{id}", apiCfg.deleteChirpHandler)
-	serveMux.HandleFunc("POST /api/users", apiCfg.createUser)
-	serveMux.HandleFunc("POST /api/login", apiCfg.userLogin)
-	serveMux.HandleFunc("POST /api/refresh", apiCfg.refreshAccessToken)
-	serveMux.HandleFunc("POST /api/revoke", apiCfg.revokeRefreshToken)
-	serveMux.HandleFunc("PUT /api/users", apiCfg.updateUser)
-	serveMux.HandleFunc("GET /admin/metrics", apiCfg.displayHits)
-	serveMux.HandleFunc("POST /admin/reset", apiCfg.resetHits)
+	serveMux.HandleFunc("POST /api/users", apiCfg.createUserHandler)
+	serveMux.HandleFunc("POST /api/login", apiCfg.userLoginHandler)
+	serveMux.HandleFunc("POST /api/refresh", apiCfg.refreshAccessTokenHandler)
+	serveMux.HandleFunc("POST /api/revoke", apiCfg.revokeRefreshTokenHandler)
+	serveMux.HandleFunc("PUT /api/users", apiCfg.updateUserHandler)
+	serveMux.HandleFunc("GET /admin/metrics", apiCfg.displayHitsHandler)
+	serveMux.HandleFunc("POST /admin/reset", apiCfg.resetHitsHandler)
+	serveMux.HandleFunc("POST /api/polka/webhooks", apiCfg.upgradeUserHandler)
 
 	server := http.Server{
 		Addr:    ":8080",

@@ -18,9 +18,10 @@ type User struct {
 	Email        string    `json:"email"`
 	Token        string    `json:"token,omitempty"`
 	RefreshToken string    `json:"refresh_token,omitempty"`
+	IsChirpyRed  bool      `json:"is_chirpy_red"`
 }
 
-func (cfg *apiConfig) createUser(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) createUserHandler(w http.ResponseWriter, r *http.Request) {
 	type params struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
@@ -55,15 +56,16 @@ func (cfg *apiConfig) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := User{
-		ID:        dbUser.ID,
-		CreatedAt: dbUser.CreatedAt,
-		UpdatedAt: dbUser.UpdatedAt,
-		Email:     dbUser.Email,
+		ID:          dbUser.ID,
+		CreatedAt:   dbUser.CreatedAt,
+		UpdatedAt:   dbUser.UpdatedAt,
+		Email:       dbUser.Email,
+		IsChirpyRed: dbUser.IsChirpyRed.Bool,
 	}
 	respondWithJSON(w, 201, user)
 }
 
-func (cfg *apiConfig) userLogin(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 	type params struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
@@ -121,11 +123,12 @@ func (cfg *apiConfig) userLogin(w http.ResponseWriter, r *http.Request) {
 		Email:        dbUser.Email,
 		Token:        accessToken,
 		RefreshToken: refreshToken,
+		IsChirpyRed:  dbUser.IsChirpyRed.Bool,
 	}
 	respondWithJSON(w, 200, user)
 }
 
-func (cfg *apiConfig) updateUser(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) updateUserHandler(w http.ResponseWriter, r *http.Request) {
 	type params struct {
 		Password string `json:"password"`
 		Email    string `json:"email"`
@@ -173,15 +176,16 @@ func (cfg *apiConfig) updateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := User{
-		ID:        updatedDbUser.ID,
-		CreatedAt: updatedDbUser.CreatedAt,
-		UpdatedAt: updatedDbUser.UpdatedAt,
-		Email:     updatedDbUser.Email,
+		ID:          updatedDbUser.ID,
+		CreatedAt:   updatedDbUser.CreatedAt,
+		UpdatedAt:   updatedDbUser.UpdatedAt,
+		Email:       updatedDbUser.Email,
+		IsChirpyRed: updatedDbUser.IsChirpyRed.Bool,
 	}
 	respondWithJSON(w, 200, user)
 }
 
-func (cfg *apiConfig) refreshAccessToken(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) refreshAccessTokenHandler(w http.ResponseWriter, r *http.Request) {
 	refreshToken, err := auth.GetBearerToken(r.Header)
 	if err != nil {
 		respondWithError(w, 401, "Could not retrieve bearer token from header")
@@ -213,7 +217,7 @@ func (cfg *apiConfig) refreshAccessToken(w http.ResponseWriter, r *http.Request)
 	respondWithJSON(w, 200, response)
 }
 
-func (cfg *apiConfig) revokeRefreshToken(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) revokeRefreshTokenHandler(w http.ResponseWriter, r *http.Request) {
 	refreshToken, err := auth.GetBearerToken(r.Header)
 	if err != nil {
 		respondWithError(w, 401, "Could not retrieve bearer token from header")
@@ -224,6 +228,42 @@ func (cfg *apiConfig) revokeRefreshToken(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		respondWithError(w, 500, "Could not revoke refresh token")
 		return
+	}
+
+	w.WriteHeader(204)
+}
+
+func (cfg *apiConfig) upgradeUserHandler(w http.ResponseWriter, r *http.Request) {
+	type paramsData struct {
+		UserId string `json:"user_id"`
+	}
+	type params struct {
+		Event string     `json:"event"`
+		Data  paramsData `json:"data"`
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	decoded := params{}
+	err := decoder.Decode(&decoded)
+	if err != nil {
+		log.Printf("Error decoding request: %s", err)
+		w.WriteHeader(500)
+		return
+	}
+
+	if decoded.Event != "user.upgraded" {
+		w.WriteHeader(204)
+		return
+	}
+
+	userId, err := uuid.Parse(decoded.Data.UserId)
+	if err != nil {
+		respondWithError(w, 500, "Could not parse user ID")
+	}
+
+	err = cfg.databaseQueries.UpgradeUser(r.Context(), userId)
+	if err != nil {
+		respondWithError(w, 404, "Could not find user")
 	}
 
 	w.WriteHeader(204)
