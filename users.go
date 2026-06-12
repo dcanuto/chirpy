@@ -256,6 +256,11 @@ func (cfg *apiConfig) upgradeUserHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	apiKey, err := auth.GetAPIKey(r.Header)
+	if err != nil || apiKey != cfg.polkaKey {
+		respondWithError(w, 401, "Invalid API key")
+	}
+
 	userId, err := uuid.Parse(decoded.Data.UserId)
 	if err != nil {
 		respondWithError(w, 500, "Could not parse user ID")

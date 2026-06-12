@@ -25,10 +25,12 @@ func main() {
 	dbQueries := database.New(db)
 	platform := os.Getenv("PLATFORM")
 	jwtSecret := os.Getenv("JWT_SECRET")
+	polkaKey := os.Getenv("POLKA_KEY")
 	apiCfg := apiConfig{
 		databaseQueries: dbQueries,
 		platform:        platform,
 		jwtSecret:       jwtSecret,
+		polkaKey:        polkaKey,
 	}
 
 	serveMux := http.NewServeMux()
@@ -60,6 +62,7 @@ type apiConfig struct {
 	databaseQueries *database.Queries
 	platform        string
 	jwtSecret       string
+	polkaKey        string
 }
 
 func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
