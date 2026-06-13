@@ -83,7 +83,20 @@ func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request)
 }
 
 func (cfg *apiConfig) getChirpsHandler(w http.ResponseWriter, r *http.Request) {
-	dbChirps, err := cfg.databaseQueries.GetChirps(r.Context())
+	s := r.URL.Query().Get("author_id")
+	userId, err := uuid.Parse(s)
+	if err != nil {
+		respondWithError(w, 404, "Invalid author ID")
+		return
+	}
+
+	var dbChirps []database.Chirp
+	if s != "" {
+		dbChirps, err = cfg.databaseQueries.GetChirpsByAuthor(r.Context(), userId)
+	} else {
+		dbChirps, err = cfg.databaseQueries.GetChirps(r.Context())
+	}
+
 	if err != nil {
 		respondWithError(w, 500, "Error getting chirps")
 		return
