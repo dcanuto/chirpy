@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -83,15 +84,16 @@ func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request)
 }
 
 func (cfg *apiConfig) getChirpsHandler(w http.ResponseWriter, r *http.Request) {
-	s := r.URL.Query().Get("author_id")
-	userId, err := uuid.Parse(s)
-	if err != nil {
-		respondWithError(w, 404, "Invalid author ID")
-		return
-	}
+	queryId := r.URL.Query().Get("author_id")
 
 	var dbChirps []database.Chirp
-	if s != "" {
+	var err error
+	if queryId != "" {
+		userId, err := uuid.Parse(queryId)
+		if err != nil {
+			respondWithError(w, 404, "Invalid author ID")
+			return
+		}
 		dbChirps, err = cfg.databaseQueries.GetChirpsByAuthor(r.Context(), userId)
 	} else {
 		dbChirps, err = cfg.databaseQueries.GetChirps(r.Context())
@@ -111,6 +113,11 @@ func (cfg *apiConfig) getChirpsHandler(w http.ResponseWriter, r *http.Request) {
 			Body:      dbChirp.Body,
 			UserID:    dbChirp.UserID,
 		})
+	}
+
+	querySort := r.URL.Query().Get("sort")
+	if querySort == "desc" {
+		sort.Slice(chirps, func(i, j int) bool { return chirps[i].CreatedAt.After(chirps[j].CreatedAt) })
 	}
 	respondWithJSON(w, 200, chirps)
 }
